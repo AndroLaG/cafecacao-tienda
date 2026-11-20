@@ -72,7 +72,7 @@ export function abrirModalCulqi({ total, email, onToken, onError }) {
       defaultStyle: {
         bannerColor:      '#83401d',
         buttonBackground: '#83401d',
-        menuColor:        '#faf6ef',
+        menuColor:        '#83401d',
         linksColor:       '#97522d',
         buttonTextColor:  '#faf6ef',
         priceColor:       '#83401d',
