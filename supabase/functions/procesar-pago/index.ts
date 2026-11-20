@@ -389,6 +389,7 @@ Deno.serve(async (req) => {
       return errorResponse('Pedido no encontrado o ya fue procesado', 404);
     }
 
+    const emailCliente = await obtenerEmailCliente(pedido);
     const totalCentimos = Math.round(pedido.total * 100);
 
     const culqiResponse = await fetch('https://api.culqi.com/v2/charges', {
@@ -400,7 +401,7 @@ Deno.serve(async (req) => {
       body: JSON.stringify({
         amount:        totalCentimos,
         currency_code: 'PEN',
-        email:         pedido.email_invitado || 'cliente@lilyscaffe.com',
+        email:         emailCliente || 'cliente@lilyscaffe.com',
         source_id:     culqi_token,
         description:   `Pedido #${pedido_id.slice(0, 8).toUpperCase()}`,
         capture:       true,
@@ -415,7 +416,8 @@ Deno.serve(async (req) => {
         .from('pedidos')
         .update({ estado: 'fallido' })
         .eq('id', pedido_id);
-
+        
+      console.error('Culqi rechazó el cargo:', JSON.stringify(culqiData));
       return errorResponse(culqiData.user_message ?? 'Pago rechazado', 402);
     }
 
@@ -424,7 +426,7 @@ Deno.serve(async (req) => {
       .update({
         estado:          'pagado',
         culqi_charge_id: culqiData.id,
-        metodo_pago:     'tarjeta',
+        metodo_pago:     String(culqi_token).indexOf('ype_') === 0 ? 'yape' : 'tarjeta',
       })
       .eq('id', pedido_id);
 
@@ -434,9 +436,6 @@ Deno.serve(async (req) => {
       .from('pedido_items')
       .select('*')
       .eq('pedido_id', pedido_id);
-
-    // ✅ Obtener email del cliente (invitado o logueado)
-    const emailCliente = await obtenerEmailCliente(pedido);
 
     // ✅ Enviar ambos emails en paralelo
     await Promise.all([

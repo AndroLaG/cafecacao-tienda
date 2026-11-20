@@ -145,36 +145,19 @@ function Checkout() {
     setForm({ ...form, [e.target.name]: e.target.value });
   }
 
-  async function handleSubmit(e) {
+  function handleSubmit(e) {
     e.preventDefault();
-    setLoading(true);
     setError(null);
 
     if (tipoEntrega === 'envio' && !form.direccion) {
       setError('Agrega una dirección de envío.');
-      setLoading(false);
       return;
     }
 
-    try {
-      var pedido = await crearPedido({
-        clienteId:     user?.id ?? null,
-        emailInvitado: user ? null : form.email,
-        items,
-        subtotal,
-        costoEnvio:    envioFinal,
-        total:         totalFinal,
-        datosEnvio:    form,
-        tipoEntrega,
-      });
-      handlePago(pedido.id);
-    } catch (err) {
-      setError('Error al crear el pedido: ' + err.message);
-      setLoading(false);
-    }
+    handlePago();
   }
 
-  async function handlePago(pedidoId) {
+  function handlePago() {
     abrirModalCulqi({
       total: totalFinal,
       email: user?.email ?? form.email,
@@ -182,10 +165,22 @@ function Checkout() {
         setLoading(true);
         setError(null);
         try {
-          var result = await supabase.functions.invoke('procesar-pago', {
-            body: { pedido_id: pedidoId, culqi_token: token },
+          // El pedido se crea solo cuando ya existe un token de pago válido
+          var pedido = await crearPedido({
+            clienteId:     user?.id ?? null,
+            emailInvitado: user ? null : form.email,
+            items,
+            subtotal,
+            costoEnvio:    envioFinal,
+            total:         totalFinal,
+            datosEnvio:    form,
+            tipoEntrega,
           });
-                    if (result.error) {
+
+          var result = await supabase.functions.invoke('procesar-pago', {
+            body: { pedido_id: pedido.id, culqi_token: token },
+          });
+          if (result.error) {
             var detalle = 'No se pudo procesar el pago.';
             try {
               var cuerpo = await result.error.context.json();
