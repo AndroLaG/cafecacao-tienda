@@ -18,10 +18,13 @@ function AdminProductos() {
     precio:      '',
     stock:       '',
     categoria:   'cafe',
+    peso_gramos: '',
   });
   const [imagenNuevo,    setImagenNuevo]    = useState(null);
   const [previaNuevo,    setPreviaNuevo]    = useState(null);
   const [guardandoNuevo, setGuardandoNuevo] = useState(false);
+  const [imagenEdit,     setImagenEdit]     = useState(null);
+  const [previaEdit,     setPreviaEdit]     = useState(null);
 
   useEffect(() => { cargarProductos(); }, []);
 
@@ -34,10 +37,11 @@ function AdminProductos() {
     setProductos(data ?? []);
     setLoading(false);
   }
-
   function iniciarEdicion(producto) {
     setEditando(producto.id);
     setMostrarNuevo(false);
+    setImagenEdit(null);
+    setPreviaEdit(null);
     setForm({
       nombre:      producto.nombre,
       descripcion: producto.descripcion,
@@ -45,12 +49,27 @@ function AdminProductos() {
       stock:       producto.stock,
       categoria:   producto.categoria,
       activo:      producto.activo,
+      peso_gramos: producto.peso_gramos || '',
     });
   }
 
   function cancelarEdicion() {
     setEditando(null);
     setForm({});
+    setImagenEdit(null);
+    setPreviaEdit(null);
+  }
+
+  function handleImagenEdit(e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    setImagenEdit(file);
+    setPreviaEdit(URL.createObjectURL(file));
+  }
+
+  function pesoONull(valor) {
+    const n = parseInt(valor, 10);
+    return isNaN(n) || n <= 0 ? null : n;
   }
 
   function handleImagenNuevo(e) {
@@ -73,24 +92,35 @@ function AdminProductos() {
 
   async function guardarCambios(id) {
     setGuardando(true);
-    const { error } = await supabase
-      .from('productos')
-      .update({
+    try {
+      const cambios = {
         nombre:      form.nombre,
         descripcion: form.descripcion,
         precio:      parseFloat(form.precio),
         stock:       parseInt(form.stock),
         categoria:   form.categoria,
         activo:      form.activo,
-      })
-      .eq('id', id);
+        peso_gramos: pesoONull(form.peso_gramos),
+      };
 
-    if (error) {
-      setMensaje({ tipo: 'error', texto: 'Error al guardar: ' + error.message });
-    } else {
+      if (imagenEdit) {
+        cambios.imagen_url = await subirImagen(imagenEdit, form.nombre);
+      }
+
+      const { error } = await supabase
+        .from('productos')
+        .update(cambios)
+        .eq('id', id);
+
+      if (error) throw error;
+
       setMensaje({ tipo: 'ok', texto: 'Producto actualizado correctamente.' });
       setEditando(null);
+      setImagenEdit(null);
+      setPreviaEdit(null);
       cargarProductos();
+    } catch (err) {
+      setMensaje({ tipo: 'error', texto: 'Error al guardar: ' + err.message });
     }
     setGuardando(false);
     setTimeout(() => setMensaje(null), 3000);
@@ -118,6 +148,7 @@ function AdminProductos() {
           stock:       parseInt(formNuevo.stock),
           categoria:   formNuevo.categoria,
           activo:      true,
+          peso_gramos: pesoONull(formNuevo.peso_gramos),
           imagen_url,
         });
 
@@ -334,6 +365,17 @@ function AdminProductos() {
                   ))}
                 </select>
               </div>
+                <div>
+                <label style={labelStyle}>Peso (g)</label>
+                <input
+                  type="number"
+                  min="1"
+                  value={formNuevo.peso_gramos || ''}
+                  onChange={e => setFormNuevo({ ...formNuevo, peso_gramos: e.target.value })}
+                  placeholder="250"
+                  style={inputStyle}
+                />
+              </div>
             </div>
 
             {/* Descripción */}
@@ -431,6 +473,40 @@ function AdminProductos() {
               <div style={{ flex: 1 }}>
                 {editando === producto.id ? (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                                        <div>
+                      <label style={labelStyle}>Imagen del producto</label>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '1rem', flexWrap: 'wrap' }}>
+                        <img
+                          src={previaEdit || producto.imagen_url || ''}
+                          alt="Vista previa"
+                          style={{ width: '80px', height: '80px', objectFit: 'cover', borderRadius: 'var(--radius-md)', border: '1px solid #e0d5c8', backgroundColor: 'var(--color-crema)' }}
+                        />
+                        <label style={{
+                          backgroundColor: 'var(--color-crema)',
+                          color:           'var(--color-marron)',
+                          border:          '1px solid #e0d5c8',
+                          borderRadius:    'var(--radius-md)',
+                          padding:         '0.5rem 1rem',
+                          fontSize:        '0.825rem',
+                          fontWeight:      '600',
+                          fontFamily:      'var(--font-body)',
+                          cursor:          'pointer',
+                        }}>
+                          📷 {imagenEdit ? 'Cambiar de nuevo' : 'Cambiar imagen'}
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={handleImagenEdit}
+                            style={{ display: 'none' }}
+                          />
+                        </label>
+                        {imagenEdit && (
+                          <span style={{ fontSize: '0.78rem', color: 'var(--color-texto-muted)' }}>
+                            {imagenEdit.name}
+                          </span>
+                        )}
+                      </div>
+                    </div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: '0.75rem' }}>
                       <div>
                         <label style={labelStyle}>Nombre</label>
@@ -474,6 +550,17 @@ function AdminProductos() {
                             </option>
                           ))}
                         </select>
+                      </div>
+                        <div>
+                        <label style={labelStyle}>Peso (g)</label>
+                        <input
+                          type="number"
+                          min="1"
+                          value={form.peso_gramos || ''}
+                          onChange={e => setForm({ ...form, peso_gramos: e.target.value })}
+                          placeholder="250"
+                          style={inputStyle}
+                        />
                       </div>
                     </div>
                     <div>
@@ -536,6 +623,11 @@ function AdminProductos() {
                         <span style={{ fontSize: '0.875rem', color: 'var(--color-texto-muted)' }}>
                           Stock: <strong>{producto.stock}</strong>
                         </span>
+                          {producto.peso_gramos ? (
+                          <span style={{ fontSize: '0.875rem', color: 'var(--color-texto-muted)' }}>
+                            Peso: <strong>{producto.peso_gramos} g</strong>
+                          </span>
+                        ) : null}
                         <span style={{
                           fontSize:        '0.78rem',
                           fontWeight:      '600',
