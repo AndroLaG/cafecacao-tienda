@@ -5,7 +5,6 @@ import CartDrawer from "../cart/CartDrawer";
 
 const ADMIN_EMAILS = [
   'lilyscaffe26@gmail.com',
-  'lilyscaffe26+pruebas@gmail.com',
 ];
 
 const ENLACES = [

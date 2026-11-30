@@ -9,8 +9,8 @@ import AdminReportes  from '../components/admin/AdminReportes';
 
 const ADMIN_EMAILS = [
   'lilyscaffe26@gmail.com',
-  'lilyscaffe26+pruebas@gmail.com',
 ];
+
 const TABS = [
   { id: 'dashboard', label: 'Dashboard' },
   { id: 'pedidos',   label: 'Pedidos'   },
